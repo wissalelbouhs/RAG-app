@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAG Chat</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      background: #ffffff;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .app-container {
+      display: flex;
+      height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: #0f0f0f;
+      color: #ececec;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #1f1f1f;
+    }
+
+    .sidebar-header {
+      padding: 12px;
+      border-bottom: 1px solid #2f2f2f;
+    }
+
+    .new-chat-btn {
+      width: 100%;
+      padding: 10px 12px;
+      background: transparent;
+      border: 1px solid #3f3f3f;
+      border-radius: 8px;
+      color: #ececec;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .new-chat-btn:hover {
+      background: #2f2f2f;
+    }
+
+    .conversations {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+
+    .conversation-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #ececec;
+    }
+
+    .conversation-item:hover {
+      background: #2f2f2f;
+    }
+
+    .conversation-item.active {
+      background: #2f2f2f;
+    }
+
+    .sidebar-footer {
+      padding: 12px;
+      border-top: 1px solid #2f2f2f;
+      font-size: 13px;
+      color: #8e8e8e;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .user-profile:hover {
+      background: #2f2f2f;
+    }
+
+    .user-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* Main Chat Area */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+    }
+
+    .chat-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid #e5e5e5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+    }
+
+    .chat-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #0d0d0d;
+    }
+
+    .upload-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .file-input-wrapper {
+      position: relative;
+    }
+
+    .file-input-wrapper input[type="file"] {
+      position: absolute;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .file-btn {
+      padding: 8px 16px;
+      background: #f4f4f4;
+      border: 1px solid #d0d0d0;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: #0d0d0d;
+      white-space: nowrap;
+    }
+
+    .file-btn:hover {
+      background: #e8e8e8;
+    }
+
+    .file-btn.has-file {
+      background: #ece7fe;
+      border-color: #9b87f5;
+      color: #6d28d9;
+    }
+
+    .upload-btn {
+      padding: 8px 16px;
+      background: #0d0d0d;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .upload-btn:hover:not(:disabled) {
+      background: #2f2f2f;
+    }
+
+    .upload-btn:disabled {
+      background: #d0d0d0;
+      cursor: not-allowed;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      background: #ffffff;
+    }
+
+    .message-wrapper {
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .message-wrapper.user {
+      background: #ffffff;
+    }
+
+    .message-wrapper.assistant {
+      background: #f7f7f8;
+    }
+
+    .message-container {
+      width: 100%;
+      max-width: 768px;
+      display: flex;
+      gap: 16px;
+    }
+
+    .message-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .message-avatar.user {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .message-avatar.assistant {
+      background: #19c37d;
+      color: white;
+    }
+
+    .message-content {
+      flex: 1;
+      font-size: 15px;
+      line-height: 1.7;
+      color: #0d0d0d;
+      padding-top: 4px;
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: #8e8e8e;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .empty-state h2 {
+      font-size: 28px;
+      font-weight: 600;
+      color: #0d0d0d;
+      margin-bottom: 12px;
+    }
+
+    .empty-state p {
+      font-size: 15px;
+      max-width: 500px;
+    }
+
+    .input-area {
+      padding: 24px 16px 32px;
+      background: #ffffff;
+      display: flex;
+      justify-content: center;
+    }
+
+    .input-container {
+      width: 100%;
+      max-width: 768px;
+      position: relative;
+    }
+
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      background: #f4f4f4;
+      border: 1px solid #e0e0e0;
+      border-radius: 24px;
+      padding: 4px;
+      transition: all 0.2s;
+    }
+
+    .input-wrapper:focus-within {
+      background: #ffffff;
+      border-color: #d0d0d0;
+      box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.05);
+    }
+
+    #prompt {
+      flex: 1;
+      padding: 12px 16px;
+      border: none;
+      background: transparent;
+      font-size: 15px;
+      font-family: inherit;
+      resize: none;
+      max-height: 200px;
+      outline: none;
+      color: #0d0d0d;
+    }
+
+    .send-btn {
+      width: 36px;
+      height: 36px;
+      background: #0d0d0d;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+
+    .send-btn:hover:not(:disabled) {
+      background: #2f2f2f;
+    }
+
+    .send-btn:disabled {
+      background: #d0d0d0;
+      cursor: not-allowed;
+    }
+
+    .status-banner {
+      padding: 12px 24px;
+      background: #d1fae5;
+      color: #065f46;
+      font-size: 13px;
+      border-bottom: 1px solid #a7f3d0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-banner.error {
+      background: #fee2e2;
+      color: #991b1b;
+      border-bottom-color: #fecaca;
+    }
+
+    .chat-messages::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .chat-messages::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: #d0d0d0;
+      border-radius: 4px;
+    }
+
+    .chat-messages::-webkit-scrollbar-thumb:hover {
+      background: #b0b0b0;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .message-wrapper {
+      animation: fadeIn 0.3s ease-out;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <button class="new-chat-btn" onclick="newChat()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        New chat
+      </button>
+    </div>
+    
+    <div class="conversations" id="conversationsList">
+      <!-- Conversations will be added here dynamically -->
+    </div>
+    
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="user-avatar">U</div>
+        <div>User</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <div class="chat-header">
+      <div class="chat-title">RAG PDF Chat</div>
+      <div class="upload-wrapper">
+        <div class="file-input-wrapper">
+          <input type="file" id="pdf" accept=".pdf">
+          <div class="file-btn" id="fileBtn">
+            <span id="fileName">📄 Choose PDF</span>
+          </div>
+        </div>
+        <button class="upload-btn" onclick="upload()" id="uploadBtn" disabled>Upload</button>
+      </div>
+    </div>
+
+    <div id="statusBanner"></div>
+
+    <div class="chat-messages" id="chat">
+      <div class="empty-state">
+        <h2>How can I help you today?</h2>
+        <p>Ask questions about your documents. You can also upload new PDFs using the button above.</p>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-container">
+        <div class="input-wrapper">
+          <textarea id="prompt" placeholder="Message RAG Chat..." rows="1"></textarea>
+          <button class="send-btn" onclick="send()" id="sendBtn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let isDocumentUploaded = true; // Allow chatting with pre-uploaded documents
+let conversations = [];
+let currentConversationId = null;
+
+// Load conversations from storage on startup
+loadConversations();
+
+function loadConversations() {
+  const saved = localStorage.getItem('rag_conversations');
+  if (saved) {
+    conversations = JSON.parse(saved);
+    renderConversations();
+    
+    // Load the most recent conversation if exists
+    if (conversations.length > 0) {
+      loadConversation(conversations[0].id);
+    }
+  }
+}
+
+function saveConversations() {
+  localStorage.setItem('rag_conversations', JSON.stringify(conversations));
+}
+
+function renderConversations() {
+  const list = document.getElementById('conversationsList');
+  list.innerHTML = conversations.map(conv => `
+    <div class="conversation-item ${conv.id === currentConversationId ? 'active' : ''}" 
+         onclick="loadConversation('${conv.id}')">
+      ${escapeHtml(conv.title)}
+    </div>
+  `).join('');
+}
+
+function generateId() {
+  return 'conv_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+}
+
+function generateTitle(firstMessage) {
+  // Generate a title from the first message (max 40 chars)
+  const title = firstMessage.substring(0, 40);
+  return title.length < firstMessage.length ? title + '...' : title;
+}
+
+function loadConversation(conversationId) {
+  const conv = conversations.find(c => c.id === conversationId);
+  if (!conv) return;
+  
+  currentConversationId = conversationId;
+  
+  const chatArea = document.getElementById('chat');
+  chatArea.innerHTML = '';
+  
+  if (conv.messages.length === 0) {
+    chatArea.innerHTML = '<div class="empty-state"><h2>How can I help you today?</h2><p>Ask questions about your documents. You can also upload new PDFs using the button above.</p></div>';
+  } else {
+    conv.messages.forEach(msg => {
+      chatArea.innerHTML += `
+        <div class="message-wrapper ${msg.role}">
+          <div class="message-container">
+            <div class="message-avatar ${msg.role}">${msg.role === 'user' ? 'U' : 'AI'}</div>
+            <div class="message-content">${escapeHtml(msg.content)}</div>
+          </div>
+        </div>
+      `;
+    });
+  }
+  
+  chatArea.scrollTop = chatArea.scrollHeight;
+  renderConversations();
+}
+
+function saveMessage(role, content) {
+  if (!currentConversationId) return;
+  
+  const conv = conversations.find(c => c.id === currentConversationId);
+  if (!conv) return;
+  
+  conv.messages.push({ role, content, timestamp: Date.now() });
+  conv.updatedAt = Date.now();
+  
+  // Update title if this is the first user message
+  if (conv.messages.length === 1 && role === 'user') {
+    conv.title = generateTitle(content);
+  }
+  
+  // Move conversation to top
+  conversations = [conv, ...conversations.filter(c => c.id !== currentConversationId)];
+  
+  saveConversations();
+  renderConversations();
+}
+
+document.getElementById('pdf').addEventListener('change', function(e) {
+  const fileName = e.target.files[0]?.name || '📄 Choose PDF';
+  document.getElementById('fileName').textContent = fileName.length > 25 ? fileName.substring(0, 25) + '...' : fileName;
+  document.getElementById('uploadBtn').disabled = !e.target.files[0];
+  
+  if (e.target.files[0]) {
+    document.getElementById('fileBtn').classList.add('has-file');
+  } else {
+    document.getElementById('fileBtn').classList.remove('has-file');
+  }
+});
+
+document.getElementById('prompt').addEventListener('input', function(e) {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 200) + 'px';
+});
+
+document.getElementById('prompt').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (isDocumentUploaded && this.value.trim()) {
+      send();
+    }
+  }
+});
+
+function showStatus(message, isError = false) {
+  const banner = document.getElementById('statusBanner');
+  banner.className = isError ? 'status-banner error' : 'status-banner';
+  banner.textContent = message;
+  banner.style.display = 'flex';
+  
+  setTimeout(() => {
+    banner.style.display = 'none';
+  }, 4000);
+}
+
+async function upload() {
+  const f = document.getElementById("pdf").files[0];
+  if (!f) return;
+
+  const chatArea = document.getElementById("chat");
+  chatArea.innerHTML = '';
+  showStatus('Uploading and indexing document...');
+
+  const fd = new FormData();
+  fd.append("file", f);
+
+  try {
+    await fetch("/upload", { method: "POST", body: fd });
+    showStatus('✓ Document uploaded successfully!');
+    isDocumentUploaded = true;
+    document.getElementById('sendBtn').disabled = false;
+    document.getElementById('prompt').focus();
+  } catch (error) {
+    showStatus('✗ Upload failed. Please try again.', true);
+  }
+}
+
+async function send() {
+  const promptInput = document.getElementById("prompt");
+  const prompt = promptInput.value.trim();
+  if (!prompt || !isDocumentUploaded) return;
+
+  const chatArea = document.getElementById("chat");
+  
+  // Clear empty state if it exists
+  const emptyState = chatArea.querySelector('.empty-state');
+  if (emptyState) {
+    chatArea.innerHTML = '';
+  }
+  
+  chatArea.innerHTML += `
+    <div class="message-wrapper user">
+      <div class="message-container">
+        <div class="message-avatar user">U</div>
+        <div class="message-content">${escapeHtml(prompt)}</div>
+      </div>
+    </div>
+  `;
+
+  // Save user message
+  saveMessage('user', prompt);
+
+  promptInput.value = '';
+  promptInput.style.height = 'auto';
+  chatArea.scrollTop = chatArea.scrollHeight;
+
+  document.getElementById('sendBtn').disabled = true;
+
+  chatArea.innerHTML += `
+    <div class="message-wrapper assistant">
+      <div class="message-container">
+        <div class="message-avatar assistant">AI</div>
+        <div class="message-content" style="color: #8e8e8e;">Thinking...</div>
+      </div>
+    </div>
+  `;
+  chatArea.scrollTop = chatArea.scrollHeight;
+
+  try {
+    const res = await fetch("/chat", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({prompt})
+    });
+    const data = await res.json();
+
+    const messages = chatArea.querySelectorAll('.message-wrapper.assistant');
+    const lastMessage = messages[messages.length - 1];
+    lastMessage.querySelector('.message-content').innerHTML = escapeHtml(data.answer);
+    lastMessage.querySelector('.message-content').style.color = '#0d0d0d';
+    
+    // Save assistant message
+    saveMessage('assistant', data.answer);
+  } catch (error) {
+    const messages = chatArea.querySelectorAll('.message-wrapper.assistant');
+    const lastMessage = messages[messages.length - 1];
+    lastMessage.querySelector('.message-content').innerHTML = 'Sorry, there was an error processing your request.';
+    lastMessage.querySelector('.message-content').style.color = '#ef4444';
+    
+    // Save error message
+    saveMessage('assistant', 'Sorry, there was an error processing your request.');
+  }
+
+  document.getElementById('sendBtn').disabled = false;
+  chatArea.scrollTop = chatArea.scrollHeight;
+  promptInput.focus();
+}
+
+function newChat() {
+  // Create a new conversation
+  const newConv = {
+    id: generateId(),
+    title: 'New Chat',
+    messages: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  
+  conversations.unshift(newConv);
+  saveConversations();
+  
+  currentConversationId = newConv.id;
+  
+  const chatArea = document.getElementById("chat");
+  chatArea.innerHTML = '<div class="empty-state"><h2>How can I help you today?</h2><p>Ask questions about your documents. You can also upload new PDFs using the button above.</p></div>';
+  document.getElementById('prompt').value = '';
+  document.getElementById('prompt').focus();
+  
+  renderConversations();
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+</script>
+
+</body>
+</html>
